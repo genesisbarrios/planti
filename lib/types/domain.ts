@@ -76,7 +76,19 @@ export type Assessment = {
   retriedWithoutReasoning: boolean;
   /** The deterministic numbers the assessment was based on. */
   basis: AssessmentBasis | null;
+  /** External research (Tavily) the model was given, if the research policy ran any. */
+  research: AssessmentResearch | null;
   fingerprint: string | null;
+};
+
+export type AssessmentResearch = {
+  question: string;
+  reason: string | null;
+  status: "completed" | "no_reliable_sources";
+  /** True when stored research was reused instead of searching again. */
+  reused: boolean;
+  researchedAt: string | null;
+  sources: { title: string; url: string; domain: string | null }[];
 };
 
 export type AssessmentBasis = {

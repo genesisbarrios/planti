@@ -22,6 +22,7 @@ import {
 } from "./mappers";
 import { refreshOutcomes } from "./outcomes";
 import { getOwnedPlant } from "./plants";
+import { gatherResearch, linkResearchToAssessment } from "./research";
 
 /** An unchanged evidence state reuses the stored assessment for this long. */
 const REUSE_WINDOW_HOURS = 6;
@@ -35,7 +36,8 @@ export type AssessmentResult =
 
 /**
  * Runs an assessment for a plant the caller owns:
- * ownership → load history → deterministic analysis → bounded evidence →
+ * ownership → load history → deterministic analysis → selective research
+ * (Tavily, only when the policy finds a real question) → bounded evidence →
  * Nemotron via Nebius → schema validation → persist. If the model is
  * unavailable or its output is invalid, returns a labeled deterministic
  * fallback that is NOT stored as an assessment.
@@ -87,7 +89,8 @@ export async function runAssessment(
   });
   if (!isConfigured("nebius")) return fallback("model_not_configured");
 
-  const evidence = buildEvidence({ plant, analysis, readings, careEvents, priorAssessments: prior, now });
+  const research = await gatherResearch(userClient, plant, analysis, now);
+  const evidence = buildEvidence({ plant, analysis, readings, careEvents, priorAssessments: prior, research, now });
   const env = nebiusEnv();
   const result = await assessWithModel({
     evidence,
@@ -134,6 +137,17 @@ export async function runAssessment(
           retried_without_reasoning: result.meta.retriedWithoutReasoning,
           confidence_capped: result.confidenceCapped,
         },
+        research: research
+          ? {
+              run_id: research.runId,
+              question: research.question,
+              reason: research.reason,
+              status: research.status,
+              reused: research.reused,
+              researched_at: research.researchedAt,
+              sources: research.sources.map((s) => ({ id: s.id, title: s.title, url: s.url, domain: s.domain })),
+            }
+          : null,
       },
       trend_summary: analysis,
       ai_model: result.meta.model,
@@ -149,5 +163,7 @@ export async function runAssessment(
     console.error("runAssessment: persist failed", error?.code);
     throw new Error("Could not save assessment");
   }
-  return { kind: "created", assessment: toAssessment(data as AssessmentRow) };
+  const assessment = toAssessment(data as AssessmentRow);
+  if (research) await linkResearchToAssessment(research, assessment.id);
+  return { kind: "created", assessment };
 }

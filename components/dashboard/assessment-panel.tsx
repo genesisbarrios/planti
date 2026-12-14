@@ -1,8 +1,9 @@
+import { BookOpen } from "lucide-react";
 import { ConfidenceMeter } from "@/components/ui/confidence-meter";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LocalTime } from "@/components/ui/local-time";
 import { Panel } from "@/components/ui/panel";
-import type { Assessment } from "@/lib/types/domain";
+import type { Assessment, AssessmentResearch } from "@/lib/types/domain";
 import { AssessmentRunner } from "./assessment-runner";
 
 const TREND_WORD: Record<string, string> = {
@@ -47,6 +48,8 @@ export function AssessmentPanel({ assessment, plantId }: { assessment: Assessmen
                 <p className="text-xs text-ink-muted">Lowered to match the calculated confidence; the model claimed more certainty than the data supports.</p>
               ) : null}
             </div>
+
+            {assessment.research ? <ResearchBlock research={assessment.research} /> : null}
 
             <details className="group rounded-lg border border-line">
               <summary className="cursor-pointer select-none px-4 py-2.5 text-sm font-medium text-ink hover:bg-sunken">
@@ -94,6 +97,43 @@ export function AssessmentPanel({ assessment, plantId }: { assessment: Assessmen
         )}
       </div>
     </Panel>
+  );
+}
+
+/** External research the model was given, with links to every source. */
+function ResearchBlock({ research }: { research: AssessmentResearch }) {
+  return (
+    <div className="rounded-lg border border-line bg-sunken/60 px-4 py-3 text-sm">
+      <p className="flex items-center gap-1.5 text-[0.6875rem] font-medium uppercase tracking-[0.14em] text-forest">
+        <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+        Researched · Tavily
+      </p>
+      {research.reason ? <p className="mt-1 leading-relaxed text-ink">{research.reason}</p> : null}
+      <p className="mt-1 text-xs text-ink-muted">
+        Searched trusted horticulture sources for &ldquo;{research.question}&rdquo;
+        {research.researchedAt ? (
+          <>
+            {research.reused ? " · reused from " : " · "}
+            <LocalTime iso={research.researchedAt} />
+          </>
+        ) : null}
+      </p>
+      {research.status === "completed" && research.sources.length ? (
+        <ol className="mt-2 space-y-1">
+          {research.sources.map((s, i) => (
+            <li key={s.url} className="flex gap-2 leading-snug">
+              <span className="font-mono text-xs text-ink-muted">S{i + 1}</span>
+              <a href={s.url} target="_blank" rel="noopener noreferrer" className="min-w-0 text-forest underline-offset-2 hover:underline">
+                <span className="break-words">{s.title}</span>
+                {s.domain ? <span className="text-ink-muted"> · {s.domain}</span> : null}
+              </a>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="mt-2 text-xs text-ink-muted">No reliable sources answered this, so the assessment relies on the plant&apos;s own data.</p>
+      )}
+    </div>
   );
 }
 

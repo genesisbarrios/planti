@@ -1,4 +1,5 @@
 import type {
+  AssessmentResearch,
   Assessment,
   AssessmentBasis,
   CareEvent,
@@ -168,6 +169,25 @@ function toBasis(trendSummary: unknown): AssessmentBasis | null {
   };
 }
 
+function toResearch(value: unknown): AssessmentResearch | null {
+  const r = asRecord(value);
+  const question = asString(r.question);
+  if (!question) return null;
+  const sources = Array.isArray(r.sources) ? r.sources.map(asRecord) : [];
+  return {
+    question,
+    reason: asString(r.reason),
+    status: r.status === "completed" ? "completed" : "no_reliable_sources",
+    reused: r.reused === true,
+    researchedAt: asString(r.researched_at),
+    sources: sources.flatMap((s) => {
+      const url = asString(s.url);
+      // Only http(s) links are rendered; anything else is dropped.
+      return url && /^https?:\/\//i.test(url) ? [{ title: asString(s.title) ?? url, url, domain: asString(s.domain) }] : [];
+    }),
+  };
+}
+
 export function toAssessment(row: AssessmentRow): Assessment {
   const evidence = asRecord(row.evidence);
   const output = asRecord(evidence.model_output);
@@ -189,6 +209,7 @@ export function toAssessment(row: AssessmentRow): Assessment {
     confidenceCapped: call.confidence_capped === true,
     retriedWithoutReasoning: call.retried_without_reasoning === true,
     basis: toBasis(row.trend_summary),
+    research: toResearch(evidence.research),
     fingerprint: asString(evidence.fingerprint),
   };
 }

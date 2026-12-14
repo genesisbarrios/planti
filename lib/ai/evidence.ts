@@ -1,5 +1,6 @@
 import type { TrendSummary } from "@/lib/analysis/analyze";
 import { cleanReadings, median } from "@/lib/analysis/readings";
+import type { ResearchEvidence } from "@/lib/services/research";
 import type { Assessment, CareEvent, Plant, SensorReading } from "@/lib/types/domain";
 
 /** Bounds on what is sent to the model. */
@@ -47,9 +48,10 @@ export function buildEvidence(input: {
   readings: SensorReading[];
   careEvents: CareEvent[];
   priorAssessments: Assessment[];
+  research?: ResearchEvidence | null;
   now: Date;
 }) {
-  const { plant, analysis, readings, careEvents, priorAssessments, now } = input;
+  const { plant, analysis, readings, careEvents, priorAssessments, research, now } = input;
   const latest = readings.at(-1) ?? null;
 
   return {
@@ -119,6 +121,21 @@ export function buildEvidence(input: {
       recommended_action: clip(a.recommendedAction),
       confidence: a.confidence,
     })),
+    external_research:
+      research && research.status === "completed"
+        ? {
+            question: clip(research.question, 200),
+            why_researched: clip(research.reason),
+            researched_at: research.researchedAt,
+            summary: clip(research.summary, 600),
+            sources: research.sources.map((s, i) => ({
+              ref: `S${i + 1}`,
+              title: clip(s.title, 160),
+              domain: s.domain,
+              excerpt: clip(s.excerpt, EVIDENCE_LIMITS.maxTextChars),
+            })),
+          }
+        : null,
   };
 }
 
